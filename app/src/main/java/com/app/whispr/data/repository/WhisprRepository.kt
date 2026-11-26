@@ -1,6 +1,5 @@
 package com.app.whispr.data.repository
 
-import com.app.movieexplorer2.utils.resource.Status
 import com.app.whispr.api.ChatApi
 import com.app.whispr.data.remote.dto.GroupDetailResponseDto
 import com.app.whispr.data.remote.dto.GroupMessagesDto
@@ -11,20 +10,23 @@ import com.app.whispr.data.remote.websocket.ChatEvent
 import com.app.whispr.data.remote.websocket.ChatWebSocketClient
 import com.app.whispr.utils.resource.Resource
 import com.app.whispr.utils.resource.ResponseHandler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flow
+import javax.inject.Inject
+import javax.inject.Singleton
 
-
-class WhisprRepository(
+@Singleton
+class WhisprRepository @Inject constructor(
     private val api: ChatApi,
     private val webSocketClient: ChatWebSocketClient,
     private val responseHandler: ResponseHandler
 ) {
 
-    //REST API calls Implementation
+
+
     fun getGroups(): Flow<Resource<GroupResponseDto>> = flow {
         emit(Resource.loading())
 
@@ -32,45 +34,52 @@ class WhisprRepository(
             val response = responseHandler.handleResponse(
                 api.getGroups()
             )
-
             emit(response)
+
+        } catch (e: CancellationException) {
+            throw e
+
         } catch (e: Exception) {
             emit(responseHandler.handleException(e))
         }
-    }.catch {
-        emit(responseHandler.handleException(it))
     }
 
-    fun getGroupMessages(slug: String): Flow<Resource<GroupMessagesDto>> = flow {
+    fun getGroupMessages(
+        slug: String
+    ): Flow<Resource<GroupMessagesDto>> = flow {
         emit(Resource.loading())
 
         try {
             val response = responseHandler.handleResponse(
                 api.getGroupMessages(slug)
             )
-
             emit(response)
+
+        } catch (e: CancellationException) {
+            throw e
+
         } catch (e: Exception) {
             emit(responseHandler.handleException(e))
         }
-    }.catch {
-        emit(responseHandler.handleException(it))
     }
 
-    fun getGroupDetails(slug: String): Flow<Resource<GroupDetailResponseDto>> = flow {
+    fun getGroupDetails(
+        slug: String
+    ): Flow<Resource<GroupDetailResponseDto>> = flow {
         emit(Resource.loading())
 
         try {
             val response = responseHandler.handleResponse(
                 api.getGroupDetails(slug)
             )
-
             emit(response)
+
+        } catch (e: CancellationException) {
+            throw e
+
         } catch (e: Exception) {
             emit(responseHandler.handleException(e))
         }
-    }.catch {
-        emit(responseHandler.handleException(it))
     }
 
     fun createGroup(
@@ -80,6 +89,7 @@ class WhisprRepository(
         email: String
     ): Flow<Resource<GroupResponseDto>> = flow {
         emit(Resource.loading())
+
         try {
             val response = responseHandler.handleResponse(
                 api.createGroups(
@@ -92,46 +102,44 @@ class WhisprRepository(
                 )
             )
             emit(response)
+
+        } catch (e: CancellationException) {
+            throw e
+
         } catch (e: Exception) {
-            e.printStackTrace()
             emit(responseHandler.handleException(e))
         }
-    }.catch {
-        it.printStackTrace()
-        emit(responseHandler.handleException(it))
     }
 
-    //WebSocket Implementation
     val connectionState: StateFlow<ChatConnectionState>
         get() = webSocketClient.connectionState
 
     val socketEvents: SharedFlow<ChatEvent>
         get() = webSocketClient.events
 
-    // Connect and join a chat room
     fun connectToRoom(
         room: String,
-        email: String,
-        name: String
+        email: String
     ) {
         webSocketClient.connect(
             room = room,
-            email = email,
-            name = name
+            email = email
         )
     }
 
-    // Send chat message
+
     fun sendMessage(content: String): String? {
         return webSocketClient.sendMessage(content)
     }
 
-    // Send typing status
+    fun sendAttachment(attachmentId: String, caption: String = ""): String? {
+        return webSocketClient.sendAttachment(attachmentId, caption)
+    }
+
     fun sendTyping(isTyping: Boolean) {
         webSocketClient.sendTyping(isTyping)
     }
 
-    // Request older messages
     fun loadOlderMessages(
         beforeId: Long,
         limit: Int = 50
@@ -142,12 +150,10 @@ class WhisprRepository(
         )
     }
 
-    // Leave current room
     fun leaveRoom() {
         webSocketClient.leaveRoom()
     }
 
-    // Disconnect without sending leave
     fun disconnectWebSocket() {
         webSocketClient.disconnect()
     }

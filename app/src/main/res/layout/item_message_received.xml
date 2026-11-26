@@ -14,7 +14,7 @@ android:paddingVertical="5dp">
     android:layout_height="wrap_content"
     android:layout_marginBottom="4dp"
     android:text="Anonymous User"
-    android:textColor="@color/primary"
+    android:textColor="@color/text_secondary"
     android:textSize="12sp"
     android:textStyle="bold"/>
 
@@ -29,6 +29,52 @@ android:paddingVertical="5dp">
     android:text="Hey! Welcome to Whispr."
     android:textColor="@color/text_primary"
     android:textSize="15sp"/>
+
+    <LinearLayout
+        android:id="@+id/layoutAttachment"
+        android:layout_width="220dp"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:background="@drawable/bg_attachment"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvAttachmentIcon"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="📎"
+            android:textSize="28sp" />
+
+        <TextView
+            android:id="@+id/tvAttachmentName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:maxLines="2"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/tvAttachmentInfo"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tvOpenAttachment"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Open attachment"
+            android:textColor="@color/purple_primary_light"
+            android:textStyle="bold"
+            android:textSize="12sp" />
+
+    </LinearLayout>
 
 <TextView
     android:id="@+id/tvTime"

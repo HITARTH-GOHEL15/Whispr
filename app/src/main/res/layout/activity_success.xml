@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+xmlns:android="http://schemas.android.com/apk/res/android"
+xmlns:app="http://schemas.android.com/apk/res-auto"
+android:layout_width="match_parent"
+android:layout_height="match_parent"
+android:background="@color/background_dark">
+
+<ImageView
+    android:id="@+id/ivSuccess"
+    android:layout_width="120dp"
+    android:layout_height="120dp"
+    android:layout_marginTop="100dp"
+    android:src="@drawable/award_star_24dp_e3e3e3_fill0_wght400_grad0_opsz24"
+    android:scaleType="centerInside"
+    app:layout_constraintTop_toTopOf="parent"
+    app:layout_constraintStart_toStartOf="parent"
+    app:layout_constraintEnd_toEndOf="parent"/>
+
+<TextView
+    android:id="@+id/tvSuccessTitle"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="28dp"
+    android:layout_marginHorizontal="24dp"
+    android:text="You're now Premium!"
+    android:textColor="@color/text_primary"
+    android:textSize="28sp"
+    android:textStyle="bold"
+    android:gravity="center"
+    app:layout_constraintTop_toBottomOf="@id/ivSuccess"
+    app:layout_constraintStart_toStartOf="parent"
+    app:layout_constraintEnd_toEndOf="parent"/>
+
+<TextView
+    android:id="@+id/tvSuccessSubtitle"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:layout_marginHorizontal="32dp"
+    android:text="Your premium experience starts now."
+    android:textColor="@color/text_secondary"
+    android:textSize="16sp"
+    android:gravity="center"
+    app:layout_constraintTop_toBottomOf="@id/tvSuccessTitle"
+    app:layout_constraintStart_toStartOf="parent"
+    app:layout_constraintEnd_toEndOf="parent"/>
+
+<LinearLayout
+    android:id="@+id/premiumFeatures"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="32dp"
+    android:layout_marginTop="32dp"
+    android:orientation="vertical"
+    app:layout_constraintTop_toBottomOf="@id/tvSuccessSubtitle"
+    app:layout_constraintStart_toStartOf="parent"
+    app:layout_constraintEnd_toEndOf="parent">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="✓  Ad-free conversations"
+        android:textColor="@color/text_primary"
+        android:textSize="16sp"
+        android:paddingVertical="12dp"/>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="✓  Premium access"
+        android:textColor="@color/text_primary"
+        android:textSize="16sp"
+        android:paddingVertical="12dp"/>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="✓  Support Whispr"
+        android:textColor="@color/text_primary"
+        android:textSize="16sp"
+        android:paddingVertical="12dp"/>
+
+</LinearLayout>
+
+<com.google.android.material.button.MaterialButton
+    android:id="@+id/btnContinue"
+    android:layout_width="0dp"
+    android:layout_height="58dp"
+    android:layout_marginHorizontal="24dp"
+    android:layout_marginBottom="32dp"
+    android:text="Start Whispr"
+    android:textColor="@color/white"
+    android:textStyle="bold"
+    android:textSize="16sp"
+    app:backgroundTint="@color/purple_primary"
+    app:cornerRadius="18dp"
+    app:layout_constraintBottom_toBottomOf="parent"
+    app:layout_constraintStart_toStartOf="parent"
+    app:layout_constraintEnd_toEndOf="parent"/>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

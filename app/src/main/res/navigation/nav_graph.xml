@@ -3,21 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/nav_graph"
-    app:startDestination="@id/groupsFragment">
-
-    <fragment
-        android:id="@+id/groupsFragment"
-        android:name="com.app.whispr.ui.groups.GroupsFragment"
-        android:label="Groups"
-        tools:layout="@layout/fragment_groups">
-        <action
-            android:id="@+id/action_groupsFragment_to_createGroupFragment"
-            app:destination="@+id/createGroupFragment" />
-
-        <action
-            android:id="@+id/action_groupsFragment_to_chatFragment"
-            app:destination="@+id/chatFragment" />
-    </fragment>
+    app:startDestination="@id/joinGroupFragment">
 
      <fragment
          android:id="@+id/createGroupFragment"
@@ -36,5 +22,17 @@
         android:name="com.app.whispr.ui.chat.ChatFragment"
         android:label="Chat"
         tools:layout="@layout/fragment_chat"/>
+
+    <fragment
+        android:id="@+id/joinGroupFragment"
+        android:name="com.app.whispr.ui.join.JoinGroupFragment"
+        android:label="Join"
+        tools:layout="@layout/fragment_join_group">
+
+        <action
+            android:id="@+id/action_joinGroupFragment_to_chatFragment"
+            app:destination="@+id/chatFragment"/>
+    </fragment>
+
 
 </navigation>

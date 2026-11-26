@@ -34,9 +34,6 @@ class WebSocketViewModel @Inject constructor(
         observeSocketEvents()
     }
 
-    // --------------------------------------------------
-    // CONNECTION STATE
-    // --------------------------------------------------
 
     private fun observeConnectionState() {
         viewModelScope.launch {
@@ -59,7 +56,7 @@ class WebSocketViewModel @Inject constructor(
                 when (event) {
 
                     is ChatEvent.Connected -> {
-                        // WebSocket connection established.
+
                     }
 
                     is ChatEvent.Joined -> {
@@ -71,8 +68,6 @@ class WebSocketViewModel @Inject constructor(
                     }
 
                     is ChatEvent.MessageAck -> {
-                        // ChatWebSocketClient already removes
-                        // acknowledged messages from pendingMessages.
                     }
 
                     is ChatEvent.Presence -> {
@@ -113,16 +108,14 @@ class WebSocketViewModel @Inject constructor(
                     }
 
                     is ChatEvent.Unknown -> {
-                        // Ignore unsupported events.
+
                     }
                 }
             }
         }
     }
 
-    // --------------------------------------------------
-    // JOINED EVENT
-    // --------------------------------------------------
+
 
     private fun handleJoined(payload: JsonObject) {
 
@@ -155,9 +148,6 @@ class WebSocketViewModel @Inject constructor(
         }
     }
 
-    // --------------------------------------------------
-    // HISTORY EVENT
-    // --------------------------------------------------
 
     private fun handleHistory(payload: JsonObject) {
 
@@ -182,9 +172,7 @@ class WebSocketViewModel @Inject constructor(
         }
     }
 
-    // --------------------------------------------------
-    // PRESENCE EVENT
-    // --------------------------------------------------
+
 
     private fun handlePresence(payload: JsonObject) {
 
@@ -213,10 +201,6 @@ class WebSocketViewModel @Inject constructor(
             )
         }
     }
-
-    // --------------------------------------------------
-    // TYPING EVENT
-    // --------------------------------------------------
 
     private fun handleTyping(payload: JsonObject) {
 
@@ -248,10 +232,6 @@ class WebSocketViewModel @Inject constructor(
         }
     }
 
-    // --------------------------------------------------
-    // SERVER ERROR
-    // --------------------------------------------------
-
     private fun handleServerError(payload: JsonObject) {
 
         val message = payload.get("message")
@@ -273,10 +253,6 @@ class WebSocketViewModel @Inject constructor(
         }
     }
 
-    // --------------------------------------------------
-    // PARSE MESSAGE LIST
-    // --------------------------------------------------
-
     private fun parseMessages(element: JsonElement?)
             : List<Message> {
 
@@ -295,10 +271,6 @@ class WebSocketViewModel @Inject constructor(
             }
         }.getOrDefault(emptyList())
     }
-
-    // --------------------------------------------------
-    // PARSE ONLINE MEMBERS
-    // --------------------------------------------------
 
     private fun parseOnlineMembers(
         element: JsonElement?
@@ -321,10 +293,6 @@ class WebSocketViewModel @Inject constructor(
         }.toSet()
     }
 
-    // --------------------------------------------------
-    // ADD SINGLE MESSAGE
-    // --------------------------------------------------
-
     private fun addMessage(message: Message) {
 
         _uiState.update { state ->
@@ -339,10 +307,6 @@ class WebSocketViewModel @Inject constructor(
             )
         }
     }
-
-    // --------------------------------------------------
-    // MERGE AND DEDUPLICATE MESSAGES
-    // --------------------------------------------------
 
     private fun mergeMessages(
         existing: List<Message>,
@@ -359,17 +323,12 @@ class WebSocketViewModel @Inject constructor(
             }
     }
 
-    // --------------------------------------------------
-    // CONNECT TO ROOM
-    // --------------------------------------------------
-
     fun connectToRoom(
         room: String,
-        email: String,
-        name: String
+        email: String
     ) {
 
-        if (room.isBlank() || email.isBlank()) {
+        if (room.isBlank()) {
             _uiState.update {
                 it.copy(error = "Room and email are required.")
             }
@@ -394,14 +353,9 @@ class WebSocketViewModel @Inject constructor(
 
         repository.connectToRoom(
             room = room,
-            email = email,
-            name = name
+            email = email
         )
     }
-
-    // --------------------------------------------------
-    // SEND MESSAGE
-    // --------------------------------------------------
 
     fun sendMessage(content: String) {
 
@@ -436,9 +390,33 @@ class WebSocketViewModel @Inject constructor(
         }
     }
 
-    // --------------------------------------------------
-    // TYPING STATUS
-    // --------------------------------------------------
+    fun sendAttachment(attachmentId: String, caption: String = "") {
+
+        val attachment = attachmentId.trim()
+
+        if(attachment.isBlank()) return
+
+        if(_uiState.value.connectionState !=
+            ChatConnectionState.JOINED
+        ) {
+            _uiState.update {
+                it.copy(
+                    error = "You are not connected to the room."
+                )
+                return
+            }
+        }
+
+        val clientId = repository.sendAttachment(attachment, caption.trim())
+
+        if(clientId == null) {
+            _uiState.update {
+                it.copy(
+                    error = "Unable to send attachment."
+                )
+            }
+        }
+    }
 
     fun sendTypingStatus(isTyping: Boolean) {
 
@@ -450,10 +428,6 @@ class WebSocketViewModel @Inject constructor(
 
         repository.sendTyping(isTyping)
     }
-
-    // --------------------------------------------------
-    // LOAD OLDER MESSAGES
-    // --------------------------------------------------
 
     fun loadOlderMessages() {
 
@@ -486,19 +460,11 @@ class WebSocketViewModel @Inject constructor(
         )
     }
 
-    // --------------------------------------------------
-    // CLEAR ERROR
-    // --------------------------------------------------
-
     fun clearError() {
         _uiState.update {
             it.copy(error = null)
         }
     }
-
-    // --------------------------------------------------
-    // LEAVE ROOM
-    // --------------------------------------------------
 
     fun leaveRoom() {
 
@@ -508,10 +474,6 @@ class WebSocketViewModel @Inject constructor(
 
         _uiState.value = WebSocketUiState()
     }
-
-    // --------------------------------------------------
-    // DISCONNECT
-    // --------------------------------------------------
 
     fun disconnect() {
 

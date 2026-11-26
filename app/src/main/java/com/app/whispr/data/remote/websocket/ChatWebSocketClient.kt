@@ -1,8 +1,11 @@
-
 package com.app.whispr.data.remote.websocket
 
+import android.net.Uri
+import android.util.Log
+import com.app.whispr.data.remote.dto.Attachment
 import com.app.whispr.data.remote.dto.Message
 import com.google.gson.Gson
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +29,6 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
-import kotlin.jvm.java
 import kotlin.math.min
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
@@ -35,20 +37,25 @@ import kotlin.time.Duration.Companion.milliseconds
 class ChatWebSocketClient @Inject constructor(
     @Named("websocket_base_url")
     private val baseUrl: String,
-
     private val okHttpClient: OkHttpClient,
-
     private val gson: Gson
-){
+) {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    companion object {
+        private const val TAG = "WHISPR_WS"
+        private const val HEARTBEAT_INTERVAL = 25_000L
+        private const val MAX_MESSAGE_LENGTH = 2000
+    }
+
+    private val scope =
+        CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val lock = Any()
 
     private var webSocket: WebSocket? = null
 
-    private var room: String = ""
-    private var email: String = ""
-    private var name: String = ""
+    private var room = ""
+    private var email = ""
 
     @Volatile
     private var shouldReconnect = false
@@ -57,16 +64,15 @@ class ChatWebSocketClient @Inject constructor(
     private var isJoined = false
 
     private var reconnectAttempt = 0
-
-
+    private var socketGeneration = 0L
 
     private var reconnectJob: Job? = null
     private var heartbeatJob: Job? = null
 
     private var lastMessageId = 0L
 
-    // Retain unacknowledged messages for retry.
-    private val pendingMessages = linkedMapOf<String, JsonObject>()
+    private val pendingMessages =
+        linkedMapOf<String, JsonObject>()
 
     private val _connectionState =
         MutableStateFlow(ChatConnectionState.DISCONNECTED)
@@ -85,44 +91,96 @@ class ChatWebSocketClient @Inject constructor(
 
     fun connect(
         room: String,
-        email: String,
-        name: String
+        email: String
     ) {
-        synchronized(lock) {
-            if (shouldReconnect) return
-
-            this.room = room
-            this.email = email
-            this.name = name
-
-            shouldReconnect = true
-            isJoined = false
-            reconnectAttempt = 0
+        if (room.isBlank() || email.isBlank()) {
+            _events.tryEmit(
+                ChatEvent.ParseError("Room and email are required.")
+            )
+            return
         }
 
-        openSocket()
+        val shouldOpen = synchronized(lock) {
+
+            val sameConnection =
+                shouldReconnect &&
+                        this.room == room &&
+                        this.email.equals(email, ignoreCase = true)
+
+            if (sameConnection) {
+                false
+            } else {
+                shouldReconnect = false
+                isJoined = false
+
+                reconnectJob?.cancel()
+                reconnectJob = null
+
+                heartbeatJob?.cancel()
+                heartbeatJob = null
+
+                // Invalidate callbacks from the old socket.
+                socketGeneration++
+
+                webSocket?.cancel()
+                webSocket = null
+
+                this.room = room
+                this.email = email
+
+                reconnectAttempt = 0
+                lastMessageId = 0L
+
+                pendingMessages.clear()
+
+                shouldReconnect = true
+                true
+            }
+        }
+
+        if (shouldOpen) {
+            openSocket()
+        }
     }
 
     private fun openSocket() {
-        synchronized(lock) {
+        val generation = synchronized(lock) {
             if (!shouldReconnect) return
+
+            socketGeneration++
+            socketGeneration
         }
 
-        _connectionState.value = ChatConnectionState.CONNECTING
+        val url = "${baseUrl.trimEnd('/')}/${room.trim('/')}/"
 
-        val url = "${baseUrl.trimEnd('/')}/$room/"
+        Log.d(TAG, "Connecting to: $url")
 
-        val request = Request.Builder()
-            .url(url)
-            .build()
+        _connectionState.value =
+            ChatConnectionState.CONNECTING
+
+        val request = try {
+            Request.Builder()
+                .url(url)
+                .build()
+        } catch (e: Exception) {
+            Log.e(TAG, "Invalid WebSocket URL", e)
+            _events.tryEmit(
+                ChatEvent.ParseError("Invalid WebSocket URL: ${e.message}")
+            )
+            scheduleReconnect(generation)
+            return
+        }
 
         val socket = okHttpClient.newWebSocket(
             request,
-            createListener()
+            createListener(generation)
         )
 
         synchronized(lock) {
-            if (shouldReconnect) {
+            if (
+                shouldReconnect &&
+                socketGeneration == generation
+            ) {
                 webSocket = socket
             } else {
                 socket.cancel()
@@ -131,36 +189,52 @@ class ChatWebSocketClient @Inject constructor(
     }
 
     // --------------------------------------------------
-    // WEBSOCKET LISTENER
+    // SOCKET LISTENER
     // --------------------------------------------------
 
-    private fun createListener() = object : WebSocketListener() {
+    private fun createListener(
+        generation: Long
+    ) = object : WebSocketListener() {
+
+        private fun isCurrentSocket(): Boolean {
+            return synchronized(lock) {
+                shouldReconnect &&
+                        socketGeneration == generation
+            }
+        }
 
         override fun onOpen(
             webSocket: WebSocket,
             response: Response
         ) {
             synchronized(lock) {
-                if (!shouldReconnect) {
-                    webSocket.close(1000, "No longer needed")
+                if (
+                    !shouldReconnect ||
+                    socketGeneration != generation
+                ) {
+                    webSocket.close(1000, "Old connection")
                     return
                 }
 
                 this@ChatWebSocketClient.webSocket = webSocket
             }
 
-            _connectionState.value = ChatConnectionState.CONNECTED
+            Log.d(TAG, "Socket opened. HTTP: ${response.code}")
 
-            // Join only after the socket opens.
+            _connectionState.value =
+                ChatConnectionState.CONNECTED
+
             sendJoin()
-
-            startHeartbeat()
+            startHeartbeat(generation)
         }
 
         override fun onMessage(
             webSocket: WebSocket,
             text: String
         ) {
+            if (!isCurrentSocket()) return
+
+            Log.d(TAG, "Incoming: $text")
             handleIncomingMessage(text)
         }
 
@@ -169,6 +243,7 @@ class ChatWebSocketClient @Inject constructor(
             code: Int,
             reason: String
         ) {
+            Log.d(TAG, "Closing: $code, $reason")
             webSocket.close(code, reason)
         }
 
@@ -177,22 +252,28 @@ class ChatWebSocketClient @Inject constructor(
             code: Int,
             reason: String
         ) {
+            Log.d(TAG, "Closed: $code, $reason")
+
+            if (!isCurrentSocket()) {
+                Log.d(TAG, "Ignoring old socket close callback")
+                return
+            }
+
             stopHeartbeat()
 
             synchronized(lock) {
-                if (this@ChatWebSocketClient.webSocket === webSocket) {
+                if (socketGeneration == generation) {
                     this@ChatWebSocketClient.webSocket = null
-                }
+                    isJoined = false
 
-                if (code == 4400) {
-                    shouldReconnect = false
+                    if (code == 4400) {
+                        shouldReconnect = false
+                    }
                 }
             }
 
-            isJoined = false
-
             if (shouldReconnect) {
-                scheduleReconnect()
+                scheduleReconnect(generation)
             } else {
                 _connectionState.value =
                     ChatConnectionState.DISCONNECTED
@@ -204,24 +285,34 @@ class ChatWebSocketClient @Inject constructor(
             t: Throwable,
             response: Response?
         ) {
+            Log.e(
+                TAG,
+                "Failure. HTTP: ${response?.code}, Error: ${t.message}",
+                t
+            )
+
+            if (!isCurrentSocket()) {
+                Log.d(TAG, "Ignoring old socket failure callback")
+                return
+            }
+
             stopHeartbeat()
 
             synchronized(lock) {
-                if (this@ChatWebSocketClient.webSocket === webSocket) {
+                if (socketGeneration == generation) {
                     this@ChatWebSocketClient.webSocket = null
+                    isJoined = false
                 }
             }
 
-            isJoined = false
-
             _events.tryEmit(
                 ChatEvent.ParseError(
-                    "WebSocket failure: ${t.message}"
+                    "WebSocket failure: ${t.message ?: "Unknown error"}"
                 )
             )
 
             if (shouldReconnect) {
-                scheduleReconnect()
+                scheduleReconnect(generation)
             } else {
                 _connectionState.value =
                     ChatConnectionState.DISCONNECTED
@@ -237,11 +328,12 @@ class ChatWebSocketClient @Inject constructor(
         val json = JsonObject().apply {
             addProperty("type", "join")
             addProperty("email", email)
-            addProperty("name", name)
             addProperty("last_message_id", lastMessageId)
         }
 
-        sendJson(json)
+        if (!sendJson(json)) {
+            Log.e(TAG, "Unable to send join event")
+        }
     }
 
     // --------------------------------------------------
@@ -251,7 +343,10 @@ class ChatWebSocketClient @Inject constructor(
     private fun handleIncomingMessage(text: String) {
         try {
             val json = JsonParser.parseString(text).asJsonObject
-            val type = json.get("type")?.asString ?: return
+
+            val type = json.get("type")
+                ?.takeUnless { it.isJsonNull }
+                ?.asString ?: return
 
             when (type) {
 
@@ -268,14 +363,16 @@ class ChatWebSocketClient @Inject constructor(
 
                     updateLastMessageId(json)
 
+                    Log.d(TAG, "Successfully joined room: $room")
+
                     _events.tryEmit(ChatEvent.Joined(json))
 
-                    // Retry unacknowledged messages.
                     resendPendingMessages()
                 }
 
                 "message" -> {
-                    val messageJson = json.getAsJsonObject("message")
+                    val messageJson =
+                        json.getAsJsonObject("message")
 
                     if (messageJson != null) {
                         val message = gson.fromJson(
@@ -284,10 +381,7 @@ class ChatWebSocketClient @Inject constructor(
                         )
 
                         message.id?.let {
-                            lastMessageId = maxOf(
-                                lastMessageId,
-                                it
-                            )
+                            lastMessageId = maxOf(lastMessageId, it)
                         }
 
                         _events.tryEmit(
@@ -324,19 +418,20 @@ class ChatWebSocketClient @Inject constructor(
                 }
 
                 "left" -> {
-                        synchronized(lock) {
-                            shouldReconnect = false
-                            isJoined = false
-                        }
+                    synchronized(lock) {
+                        shouldReconnect = false
+                        isJoined = false
+                    }
 
-                        stopHeartbeat()
-                        reconnectJob?.cancel()
-                        reconnectJob = null
+                    stopHeartbeat()
 
-                        _connectionState.value =
-                            ChatConnectionState.DISCONNECTED
+                    reconnectJob?.cancel()
+                    reconnectJob = null
 
-                        _events.tryEmit(ChatEvent.Left(json))
+                    _connectionState.value =
+                        ChatConnectionState.DISCONNECTED
+
+                    _events.tryEmit(ChatEvent.Left(json))
                 }
 
                 "error" -> {
@@ -344,7 +439,7 @@ class ChatWebSocketClient @Inject constructor(
                 }
 
                 "pong" -> {
-                    // Heartbeat response received.
+                    Log.d(TAG, "Heartbeat pong received")
                 }
 
                 else -> {
@@ -355,6 +450,8 @@ class ChatWebSocketClient @Inject constructor(
             }
 
         } catch (e: Exception) {
+            Log.e(TAG, "Invalid server JSON", e)
+
             _events.tryEmit(
                 ChatEvent.ParseError(
                     "Invalid server JSON: ${e.message}"
@@ -364,27 +461,15 @@ class ChatWebSocketClient @Inject constructor(
     }
 
     private fun updateLastMessageId(json: JsonObject) {
-        val history = json.getAsJsonArray("history")
+        listOf("history", "messages").forEach { key ->
 
-        history?.forEach { element ->
-            if (element.isJsonObject) {
-                val id = element.asJsonObject
-                    .get("id")
-                    ?.takeUnless { it.isJsonNull }
-                    ?.asLong
+            val array = json.getAsJsonArray(key) ?: return@forEach
 
-                if (id != null) {
-                    lastMessageId = maxOf(lastMessageId, id)
-                }
-            }
-        }
+            array.forEach { element ->
 
-        val messages = json.getAsJsonArray("messages")
+                if (!element.isJsonObject) return@forEach
 
-        messages?.forEach { element ->
-            if (element.isJsonObject) {
-                val id = element.asJsonObject
-                    .get("id")
+                val id = element.asJsonObject.get("id")
                     ?.takeUnless { it.isJsonNull }
                     ?.asLong
 
@@ -400,9 +485,13 @@ class ChatWebSocketClient @Inject constructor(
     // --------------------------------------------------
 
     fun sendMessage(content: String): String? {
-        val trimmedContent = content.trim()
+        val trimmed = content.trim()
 
-        if (trimmedContent.isEmpty() || trimmedContent.length > 2000) {
+        if (
+            trimmed.isBlank() ||
+            trimmed.length > MAX_MESSAGE_LENGTH ||
+            !isJoined
+        ) {
             return null
         }
 
@@ -410,7 +499,7 @@ class ChatWebSocketClient @Inject constructor(
 
         val json = JsonObject().apply {
             addProperty("type", "message")
-            addProperty("content", trimmedContent)
+            addProperty("content", trimmed)
             addProperty("client_id", clientId)
         }
 
@@ -418,8 +507,39 @@ class ChatWebSocketClient @Inject constructor(
             pendingMessages[clientId] = json
         }
 
-        if (isJoined) {
-            sendJson(json)
+        if (!sendJson(json)) {
+            Log.e(TAG, "Message send failed: $clientId")
+        }
+
+        return clientId
+    }
+
+    fun sendAttachment(
+        attachmentId: String,
+        caption: String = ""
+    ): String? {
+
+        if (!isJoined || attachmentId.isBlank()) {
+            return null
+        }
+
+        val clientId = UUID.randomUUID().toString()
+
+        val json = JsonObject().apply {
+            addProperty("type", "message")
+            addProperty("content", caption)
+            addProperty("client_id", clientId)
+
+            // Attachment field depends on your backend protocol.
+            addProperty("attachment_id", attachmentId)
+        }
+
+        synchronized(lock) {
+            pendingMessages[clientId] = json
+        }
+
+        if (!sendJson(json)) {
+            Log.e(TAG, "Attachment send failed: $clientId")
         }
 
         return clientId
@@ -433,37 +553,38 @@ class ChatWebSocketClient @Inject constructor(
         messages.forEach { sendJson(it) }
     }
 
-    // --------------------------------------------------
-    // TYPING
-    // --------------------------------------------------
-
     fun sendTyping(isTyping: Boolean) {
+        if (!isJoined) return
+
         val json = JsonObject().apply {
             addProperty("type", "typing")
             addProperty("is_typing", isTyping)
         }
 
-        if (isJoined) {
-            sendJson(json)
-        }
+        sendJson(json)
     }
 
-    // --------------------------------------------------
-    // HEARTBEAT
-    // --------------------------------------------------
 
-    private fun startHeartbeat() {
-        heartbeatJob?.cancel()
+    private fun startHeartbeat(generation: Long) {
+        stopHeartbeat()
 
         heartbeatJob = scope.launch {
-            while (isActive && shouldReconnect) {
-                delay(25_000.milliseconds)
+            while (
+                isActive &&
+                shouldReconnect &&
+                socketGeneration == generation
+            ) {
+                delay(HEARTBEAT_INTERVAL)
+
+                if (!isJoined) continue
 
                 val json = JsonObject().apply {
                     addProperty("type", "ping")
                 }
 
-                sendJson(json)
+                if (!sendJson(json)) {
+                    Log.w(TAG, "Heartbeat send failed")
+                }
             }
         }
     }
@@ -473,25 +594,28 @@ class ChatWebSocketClient @Inject constructor(
         heartbeatJob = null
     }
 
-    // --------------------------------------------------
-    // SEND JSON
-    // --------------------------------------------------
 
     private fun sendJson(json: JsonObject): Boolean {
         val socket = synchronized(lock) {
-            webSocket
+            if (shouldReconnect) webSocket else null
         } ?: return false
 
-        return socket.send(gson.toJson(json))
+        val sent = socket.send(gson.toJson(json))
+
+        if (!sent) {
+            Log.e(TAG, "WebSocket rejected outgoing message")
+        }
+
+        return sent
     }
 
-    // --------------------------------------------------
-    // RECONNECTION
-    // --------------------------------------------------
 
-    private fun scheduleReconnect() {
+    private fun scheduleReconnect(generation: Long) {
         synchronized(lock) {
             if (!shouldReconnect) return
+
+            if (socketGeneration != generation) return
+
             if (reconnectJob?.isActive == true) return
 
             _connectionState.value =
@@ -500,6 +624,7 @@ class ChatWebSocketClient @Inject constructor(
             val attempt = reconnectAttempt++
 
             reconnectJob = scope.launch {
+
                 val baseDelay = min(
                     1000L * (1L shl min(attempt, 4)),
                     15_000L
@@ -507,10 +632,20 @@ class ChatWebSocketClient @Inject constructor(
 
                 val jitter = Random.nextLong(0, 500)
 
-                delay((baseDelay + jitter).milliseconds)
+                Log.d(
+                    TAG,
+                    "Reconnect attempt ${attempt + 1} in ${baseDelay + jitter}ms"
+                )
+
+                delay(baseDelay + jitter)
 
                 synchronized(lock) {
-                    if (!shouldReconnect) return@launch
+                    if (
+                        !shouldReconnect ||
+                        socketGeneration != generation
+                    ) {
+                        return@launch
+                    }
                 }
 
                 openSocket()
@@ -523,7 +658,6 @@ class ChatWebSocketClient @Inject constructor(
         limit: Int = 50
     ) {
         if (!isJoined) return
-
         if (beforeId <= 0L || limit !in 1..100) return
 
         val json = JsonObject().apply {
@@ -535,32 +669,38 @@ class ChatWebSocketClient @Inject constructor(
         sendJson(json)
     }
 
-    // --------------------------------------------------
-    // LEAVE ROOM
-    // --------------------------------------------------
 
     fun leaveRoom() {
-        synchronized(lock) {
+        val socket = synchronized(lock) {
             shouldReconnect = false
-        }
-
-        _connectionState.value = ChatConnectionState.LEAVING
-
-        stopHeartbeat()
-        reconnectJob?.cancel()
-        reconnectJob = null
-
-        val leaveJson = JsonObject().apply {
-            addProperty("type", "leave")
-        }
-
-        sendJson(leaveJson)
-
-        // The leave frame is queued before the close frame.
-        synchronized(lock) {
-            webSocket?.close(1000, "Leaving room")
-            webSocket = null
             isJoined = false
+            socketGeneration++
+
+            reconnectJob?.cancel()
+            reconnectJob = null
+
+            heartbeatJob?.cancel()
+            heartbeatJob = null
+
+            webSocket
+        }
+
+        _connectionState.value =
+            ChatConnectionState.LEAVING
+
+        // Send leave before closing the socket.
+        socket?.send(
+            gson.toJson(
+                JsonObject().apply {
+                    addProperty("type", "leave")
+                }
+            )
+        )
+
+        socket?.close(1000, "Leaving room")
+
+        synchronized(lock) {
+            webSocket = null
             pendingMessages.clear()
         }
 
@@ -568,22 +708,24 @@ class ChatWebSocketClient @Inject constructor(
             ChatConnectionState.DISCONNECTED
     }
 
-    // --------------------------------------------------
-    // DISCONNECT WITHOUT LEAVING
-    // --------------------------------------------------
-
     fun disconnect() {
-        synchronized(lock) {
+        val socket = synchronized(lock) {
             shouldReconnect = false
             isJoined = false
+            socketGeneration++
+
+            reconnectJob?.cancel()
+            reconnectJob = null
+
+            heartbeatJob?.cancel()
+            heartbeatJob = null
+
+            webSocket
         }
 
-        stopHeartbeat()
-        reconnectJob?.cancel()
-        reconnectJob = null
+        socket?.close(1000, "Client disconnected")
 
         synchronized(lock) {
-            webSocket?.close(1000, "Client disconnected")
             webSocket = null
         }
 
@@ -591,3 +733,4 @@ class ChatWebSocketClient @Inject constructor(
             ChatConnectionState.DISCONNECTED
     }
 }
+

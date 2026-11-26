@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Whispr"
 include(":app")
+include(":nativetemplates")

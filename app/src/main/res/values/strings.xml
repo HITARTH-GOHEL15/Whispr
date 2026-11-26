@@ -30,4 +30,61 @@
     <string name="something_went_wrong">
         Something went wrong. Please try again.
     </string>
+
+    <string name="splash_version_format">VERSION %s</string>
+
+    <!-- Strings used for native ad fragment -->
+    <string name="nativead_attribution">Ad</string>
+    <string name="nativead_adchoices" translatable="false">Ad choices</string>
+    <string name="nativead_refresh">Refresh Ad</string>
+    <string name="nativead_requestControls">Request custom video controls?</string>
+    <string name="nativead_requestCustom">Request custom format ad?</string>
+    <string name="nativead_requestVideo">Request video ad?</string>
+    <string name="nativead_startMuted">Start with muted video?</string>
+    <string name="nativead_video_ended">Video status: Video playback has ended.</string>
+    <string name="nativead_video_pause">Video status: Video playback has paused.</string>
+    <string name="nativead_video_play">Video status: Video playback is playing.</string>
+    <string name="nativead_video_none">Video status: Ad does not contain a video asset.</string>
+    <string name="nativead_video_started">Video status: Video playback has started.</string>
+
+    <string name="game_over">Game over</string>
+    <string name="impossible_game" translatable="false">Impossible Game</string>
+    <string name="play_again" translatable="false">Play again</string>
+    <string name="watch_video_for_reward">Watch video for additional reward</string>
+
+    <string name="interstitial_ads1">ca-app-pub-3940256099942544/1033173712</string>
+
+
+    <string name="seconds_left">Time left: %1$d seconds</string>
+    <string name="watch_video_coins">Watch video to earn %1$d coins</string>
+    <string name="coins">Coins: %1$d</string>
+
+    <string name="available">Ad available</string>
+    <string name="exhausted">Ad unavailable</string>
+    <string name="loading_ad">Loading ad...</string>
+    <string name="ad_showing">Ad is showing...</string>
+    <string name="watch_video">Watch video</string>
+    <string name="retry_ad">Retry loading ad</string>
+    <string name="you_lose">Game over!</string>
+
+    <string name="no_thanks">No thanks</string>
+    <string name="show_ad">Show ad</string>
+    <string name="video_starting">Video starting in %1$d…</string>
+
+    <string name="launch_webview">launch WebView</string>
+
+    <string name="launch_cct">launch cct</string>
+    <string name="no_plan_available">no plan available</string>
+    <string name="restore_failed_">restore failed : %s</string>
+    <string name="billing_not_ready">billing is not ready</string>
+    <string name="no_purchase_to_restore">no purchase to restore</string>
+
+
+    <!-- Strings used for app open ad fragment -->
+    <string name="leave_and_switch_back" translatable="false">Leave and switch back to the app to see the ad</string>
+    <string name="show_app_open_ad_on_all_starts_text" translatable="false">Show app open ad on all cold and warm starts</string>
+
+    <string name="categoryexclusion_noexclusions" translatable="false">Banner</string>
+    <string name="categoryexclusion_catsexcluded" translatable="false">Banner (excluding cats)</string>
+    <string name="categoryexclusion_dogsexcluded" translatable="false">Banner (excluding dogs)</string>
 </resources>

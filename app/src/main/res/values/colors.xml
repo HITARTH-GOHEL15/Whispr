@@ -1,14 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-<color name="primary">#7357F6</color>
-<color name="primary_dark">#5940D8</color>
-<color name="background">#F7F7FC</color>
-<color name="surface">#FFFFFF</color>
-<color name="text_primary">#191927</color>
-<color name="text_secondary">#85859A</color>
-<color name="message_sent">#7357F6</color>
-<color name="message_received">#FFFFFF</color>
-<color name="online">#22C55E</color>
-<color name="divider">#EEEEF3</color>
-<color name="system_message">#9999A8</color>
+
+    <!-- Primary Purple -->
+    <color name="purple_primary">#7C3AED</color>
+    <color name="purple_primary_dark">#6D28D9</color>
+    <color name="purple_primary_light">#A78BFA</color>
+    <color name="purple_primary_container">#3B1D66</color>
+
+    <!-- Backgrounds -->
+    <color name="background_dark">#12101A</color>
+    <color name="surface_dark">#1E1A2B</color>
+    <color name="surface_variant_dark">#2B2440</color>
+
+    <!-- Text -->
+    <color name="text_primary">#EDE9F5</color>
+    <color name="text_secondary">#A9A2B8</color>
+    <color name="text_disabled">#706980</color>
+
+    <!-- Other -->
+    <color name="outline_dark">#49415C</color>
+    <color name="success">#4ADE80</color>
+    <color name="error">#F87171</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+
 </resources>

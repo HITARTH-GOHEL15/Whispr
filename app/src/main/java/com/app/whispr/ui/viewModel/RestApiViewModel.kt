@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import javax.inject.Inject
-import kotlin.collections.orEmpty
 
 @HiltViewModel
 class RestApiViewModel @Inject constructor(
@@ -91,7 +90,7 @@ class RestApiViewModel @Inject constructor(
 
         repository.getGroupMessages(slug)
             .onEach { state ->
-                when(state.status) {
+                when (state.status) {
                     Status.SUCCESS -> {
                         val groupMessages = state.data
                             ?.messages
@@ -105,6 +104,7 @@ class RestApiViewModel @Inject constructor(
 
                         updateLoadingState()
                     }
+
                     Status.ERROR -> {
                         _uiState.value =
                             _uiState.value.copy(
@@ -112,6 +112,7 @@ class RestApiViewModel @Inject constructor(
                                 error = state.error
                             )
                     }
+
                     Status.LOADING -> {
 
                     }
@@ -119,10 +120,10 @@ class RestApiViewModel @Inject constructor(
             }.launchIn(viewModelScope)
     }
 
-     fun getGroupDetail(slug: String) {
+    fun getGroupDetail(slug: String) {
         repository.getGroupDetails(slug)
             .onEach { state ->
-                when(state.status) {
+                when (state.status) {
                     Status.SUCCESS -> {
                         val groupDetail = state.data
 
@@ -134,6 +135,7 @@ class RestApiViewModel @Inject constructor(
 
                         updateLoadingState()
                     }
+
                     Status.ERROR -> {
                         _uiState.value =
                             _uiState.value.copy(
@@ -141,6 +143,7 @@ class RestApiViewModel @Inject constructor(
                                 error = state.error
                             )
                     }
+
                     Status.LOADING -> {
 
                     }
